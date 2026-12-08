@@ -1,7 +1,7 @@
 name: zerotrust_time
 description: "Zero-Trust Time: an end-to-end encrypted time tracker with projects, reports and exports."
 publish_to: none
-version: 0.6.1+12
+version: 0.7.0+13
 
 environment:
   sdk: ^3.9.0

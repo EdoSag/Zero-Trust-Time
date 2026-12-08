@@ -103,6 +103,8 @@ final teamsProvider = FutureProvider<List<Team>>((ref) async {
 /// (null) or a team's space id. Kept per phone in Time's settings; a team
 /// this account left falls back to its own time.
 final workspaceProvider = Provider<String?>((ref) {
+  // Time kept on this device only has no teams.
+  if (ref.watch(ztLocalVaultOpenProvider)) return null;
   final chosen = ref.watch(timeSettingsProvider.select((s) => s.teamId));
   if (chosen == null) return null;
   final teams = ref.watch(teamsProvider).value;
