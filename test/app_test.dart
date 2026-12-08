@@ -96,6 +96,7 @@ Widget app(
   ZtLinks links = const NoZtLinks(),
   List<Team> teams = const [],
   String? workspace,
+  bool local = false,
 }) {
   return ProviderScope(
     overrides: [
@@ -103,6 +104,7 @@ Widget app(
       teamsProvider.overrideWith((ref) async => teams),
       if (workspace != null) workspaceProvider.overrideWithValue(workspace),
       myUserIdProvider.overrideWithValue('me'),
+      ztLocalVaultOpenProvider.overrideWithValue(local),
       ztAppConfigProvider.overrideWithValue(timeAppConfig),
       ztPreferencesStoreProvider.overrideWithValue(InMemoryPreferencesStore()),
       timerNotifierProvider.overrideWithValue(NoopTimerNotifier()),
@@ -156,6 +158,18 @@ void main() {
     await tester.tap(find.text('Projects'));
     await tester.pumpAndSettle();
     expect(find.text('No projects yet'), findsOneWidget);
+  });
+
+  testWidgets('without an account there are no teams to switch to', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(app(const HomePage()));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Teams'), findsOneWidget);
+
+    await tester.pumpWidget(app(const HomePage(), local: true));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Teams'), findsNothing);
+    expect(find.text('Start'), findsOneWidget);
   });
 
   testWidgets('start, see it running, stop', (tester) async {

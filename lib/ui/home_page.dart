@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
 
 import '../team/team.dart';
 
@@ -30,11 +31,14 @@ class _HomePageState extends ConsumerState<HomePage> {
       appBar: AppBar(
         title: _Title(titles[_tab], team: ref.watch(currentTeamProvider)),
         actions: [
-          IconButton(
-            tooltip: l.workspaces,
-            icon: Icon(ref.watch(workspaceProvider) == null ? Icons.groups_outlined : Icons.groups),
-            onPressed: () => showWorkspaceSheet(context, ref),
-          ),
+          // Teams go through the account: not for time kept on this device
+          // only.
+          if (!ref.watch(ztLocalVaultOpenProvider))
+            IconButton(
+              tooltip: l.workspaces,
+              icon: Icon(ref.watch(workspaceProvider) == null ? Icons.groups_outlined : Icons.groups),
+              onPressed: () => showWorkspaceSheet(context, ref),
+            ),
           IconButton(
             tooltip: l.settingsTooltip,
             icon: const Icon(Icons.settings_outlined),
