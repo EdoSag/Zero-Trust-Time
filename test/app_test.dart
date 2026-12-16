@@ -274,6 +274,8 @@ void main() {
   test('two starts at once still leave one timer running', () async {
     final container = ProviderContainer(
       overrides: [
+        // The core's auto-lock (under the vault) reads the app's config.
+        ztAppConfigProvider.overrideWithValue(timeAppConfig),
         timeRepositoryProvider.overrideWith((ref) => repo = MemoryRepository(ref)),
       ],
     );
@@ -290,6 +292,8 @@ void main() {
   test('starting a timer stops the one already running', () async {
     final container = ProviderContainer(
       overrides: [
+        // The core's auto-lock (under the vault) reads the app's config.
+        ztAppConfigProvider.overrideWithValue(timeAppConfig),
         timeRepositoryProvider.overrideWith((ref) => repo = MemoryRepository(ref)),
       ],
     );
