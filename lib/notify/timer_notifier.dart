@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/timezone.dart' as tz;
+import 'package:zt_reminders/zt_reminders.dart';
+
 import '../l10n/l10n.dart';
 
 /// Shows that a timer is running, outside the app.
@@ -52,47 +52,32 @@ class NoopTimerNotifier implements TimerNotifier {
 }
 
 class LocalTimerNotifier implements TimerNotifier {
-  LocalTimerNotifier([FlutterLocalNotificationsPlugin? plugin])
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  LocalTimerNotifier([ZtReminders? reminders])
+    : _reminders = reminders ?? ZtReminders.forThisPlatform();
 
-  final FlutterLocalNotificationsPlugin _plugin;
-  Future<void>? _ready;
+  /// The core's reminders (zt_reminders): the plugin, permission and the
+  /// "still running?" nudge.
+  final ZtReminders _reminders;
 
+  /// The ids and channel id are Time's own, as before the move.
   static const _runningId = 1;
   static const _nudgeId = 2;
 
   /// The running notification, posted by the Android side.
   static const _running = MethodChannel('dev.sagron.zerotrusttime/running_notification');
 
-  Future<void> _init() => _ready ??= _plugin.initialize(
-    settings: const InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      // Permission is asked when the first timer starts, not at launch.
-      iOS: DarwinInitializationSettings(
-        requestAlertPermission: false,
-        requestSoundPermission: false,
-        requestBadgePermission: false,
-      ),
-    ),
+  bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// The nudge's channel, in the app's language.
+  static ZtReminderChannel _nudgeChannel(AppL10n l) => ZtReminderChannel(
+    id: 'timer_nudge',
+    name: l.channelLong,
+    description: l.channelLongBody,
+    visibility: NotificationVisibility.private,
   );
 
-  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
-      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-
   @override
-  Future<bool> requestPermission() async {
-    await _init();
-    final android = _android;
-    if (android != null) {
-      return await android.requestNotificationsPermission() ?? true;
-    }
-    final ios = _plugin
-        .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
-    if (ios != null) {
-      return await ios.requestPermissions(alert: true, sound: true) ?? false;
-    }
-    return true;
-  }
+  Future<bool> requestPermission() => _reminders.requestPermission();
 
   @override
   Future<void> showRunning({
@@ -100,12 +85,12 @@ class LocalTimerNotifier implements TimerNotifier {
     required String title,
     DateTime? nudgeAt,
   }) async {
-    await _init();
+    await _reminders.initialize();
     final l = currentL10n;
     // The live clock and its Stop button are Android only; iOS gets only
     // the nudge. Posted natively (RunningTimerNotification.kt) so that Stop
     // works while the vault is locked, like the widget's Stop.
-    if (_android != null) {
+    if (_android) {
       await _running.invokeMethod<void>('show', {
         'start': start.millisecondsSinceEpoch,
         'title': title,
@@ -117,39 +102,33 @@ class LocalTimerNotifier implements TimerNotifier {
         'running': l.timerRunning,
       });
     }
-    await _plugin.cancel(id: _nudgeId);
+    // Also a nudge already shown for an earlier timer.
+    await _reminders.cancel(_nudgeId);
     if (nudgeAt != null && nudgeAt.isAfter(DateTime.now())) {
-      await _plugin.zonedSchedule(
-        id: _nudgeId,
-        title: l.timerStillRunning,
-        body: l.timerStillRunningBody,
-        // An absolute instant, so the device's time zone doesn't matter.
-        scheduledDate: tz.TZDateTime.from(nudgeAt.toUtc(), tz.UTC),
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            'timer_nudge',
-            l.channelLong,
-            channelDescription: l.channelLongBody,
-            importance: Importance.defaultImportance,
-            visibility: NotificationVisibility.private,
-          ),
-          iOS: const DarwinNotificationDetails(),
+      // The only reminder Time sets. An instant, so the phone's time zone
+      // doesn't matter; not exact: close enough for a nudge, and needs no
+      // exact-alarm permission.
+      await _reminders.sync([
+        ZtReminder.at(
+          id: _nudgeId,
+          at: nudgeAt,
+          title: l.timerStillRunning,
+          body: l.timerStillRunningBody,
+          channel: _nudgeChannel(l),
         ),
-        // Close enough for a nudge, and needs no exact-alarm permission.
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      );
+      ]);
     }
   }
 
   @override
   Future<void> clear() async {
-    await _init();
-    if (_android != null) {
+    await _reminders.initialize();
+    if (_android) {
       await _running.invokeMethod<void>('clear');
     }
     // Also one an older version posted through the plugin.
-    await _plugin.cancel(id: _runningId);
-    await _plugin.cancel(id: _nudgeId);
+    await _reminders.cancel(_runningId);
+    await _reminders.cancel(_nudgeId);
   }
 }
 

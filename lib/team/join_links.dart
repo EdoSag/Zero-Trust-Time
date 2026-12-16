@@ -8,4 +8,13 @@ abstract final class JoinLinks {
 
   static bool isInvite(Uri uri) =>
       uri.host == 'zerotrust.bz' && uri.path.startsWith('/join/time');
+
+  /// A link handler for the core's listener (`ZtEmailLinks`, started by
+  /// `ztRunApp`): true when [link] is a team invite, which then waits in
+  /// [pending] until the app is unlocked.
+  static bool handle(Uri link) {
+    if (!isInvite(link)) return false;
+    pending.value = link.toString();
+    return true;
+  }
 }
