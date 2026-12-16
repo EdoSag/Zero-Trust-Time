@@ -15,9 +15,9 @@ import '../ui/team_pages.dart';
 import '../ui/entry_editor_page.dart';
 import '../ui/home_page.dart';
 import '../widget/timer_widget.dart';
+import 'time_config.dart';
 import 'time_settings.dart';
 import '../l10n/l10n.dart';
-import 'email_links.dart';
 
 /// The shared account gate ([ZtAccountGate]) around the time tracker.
 ///
@@ -32,8 +32,11 @@ class AppGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ZtAccountGate(
-      emailRedirectTo: EmailLinks.confirmed,
-      passwordResetRedirectTo: EmailLinks.passwordReset,
+      // The links in account emails (the core's ZtEmailLinks, started by
+      // ztRunApp): https://zerotrust.bz/auth/confirmed/ and
+      // https://zerotrust.bz/auth/time/, as before.
+      emailRedirectTo: ZtEmailLinks.confirmed,
+      passwordResetRedirectTo: ZtEmailLinks.passwordResetFor(timeAppConfig.appId),
       onSignedOut: () {
         ref.read(timerNotifierProvider).clear().ignore();
         // Places watched for this account stop starting timers.

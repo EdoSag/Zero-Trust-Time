@@ -40,9 +40,9 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Links are handled by the app's own code (supabase_flutter's app_links, and the
-                 native link handling in MainActivity), not Flutter's router: AppGate has no
-                 route for them. -->
+            <!-- Links are handled by the app's own code (app_links, through the core's
+                 ZtEmailLinks and JoinLinks, and the native link handling in MainActivity),
+                 not Flutter's router: AppGate has no route for them. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
             <!-- Another Zero-Trust app asks to track time on a task or an event
                  (ZtLinks.kt; only apps signed with this app's key are answered). -->
@@ -58,7 +58,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="zerotrust.bz" android:pathPrefix="/join/time"/>
             </intent-filter>
-            <!-- Password-reset emails: https://zerotrust.bz/auth/time/?code=… (see EmailLinks). -->
+            <!-- Password-reset emails: https://zerotrust.bz/auth/time/?code=… (see the core's ZtEmailLinks). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

@@ -2,9 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
+import '../app/time_config.dart';
 import '../app/time_settings.dart';
 import '../csv/timesheet_csv.dart';
 import '../data/time_store.dart';
@@ -38,110 +38,140 @@ class TimeSettingsPage extends ConsumerWidget {
       privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
       termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
       supportUrl: Uri.parse('https://zerotrust.bz/support/'),
-      onOpenUrl: (Uri url) => launchUrl(url, mode: LaunchMode.externalApplication),
-      appSection: <Widget>[
-        ListTile(
-          leading: const Icon(Icons.first_page),
-          title: Text(context.l10n.startOfWeek),
-          subtitle: Text(
-            weekStart == null
-                ? context.l10n.likeYourRegionDay(DateFormat.EEEE().format(DateTime(2024, 1, localeWeekStart(context))))
-                : DateFormat.EEEE().format(DateTime(2024, 1, weekStart)),
-          ),
-          onTap: () async {
-            final picked = await _pickFrom(
-              context,
-              context.l10n.startOfWeek,
-              const [0, DateTime.saturday, DateTime.sunday, DateTime.monday],
-              (v) => v == 0 ? context.l10n.likeYourRegion : DateFormat.EEEE().format(DateTime(2024, 1, v)),
-            );
-            if (picked != null) {
-              await ctrl.update((x) => x.copyWith(weekStart: picked == 0 ? null : picked));
-            }
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.payments_outlined),
-          title: Text(context.l10n.currency),
-          subtitle: Text(context.l10n.currencySubtitle(s.currency)),
-          onTap: () async {
-            final picked = await _pickCurrency(context, s.currency);
-            if (picked != null) await ctrl.update((x) => x.copyWith(currency: picked));
-          },
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.pin_outlined),
-          title: Text(context.l10n.decimalHours),
-          subtitle: Text(context.l10n.decimalHoursBody),
-          value: s.decimalHours,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(decimalHours: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.notifications_outlined),
-          title: Text(context.l10n.runningNotification),
-          subtitle: Text(context.l10n.runningNotificationBody),
-          value: s.runningNotification,
-          onChanged: (v) async {
-            if (v) await ref.read(timerNotifierProvider).requestPermission();
-            await ctrl.update((x) => x.copyWith(runningNotification: v));
-          },
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.title),
-          title: Text(context.l10n.notificationDescription),
-          subtitle: Text(context.l10n.notificationDescriptionBody),
-          value: s.notificationText,
-          onChanged: s.runningNotification
-              ? (v) => ctrl.update((x) => x.copyWith(notificationText: v))
-              : null,
-        ),
-        if (ref.read(placeTimerProvider).supported)
-          ListTile(
-            leading: const Icon(Icons.place_outlined),
-            title: Text(context.l10n.placeTimerTitle),
-            subtitle: Text(context.l10n.placeTimerSettingsBody),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const PlaceRulesPage()),
+      // Time's own rows stay on the settings home under the app's name, as
+      // before, and search finds them.
+      groups: [
+        ZtSettingsGroup(
+          id: 'time',
+          icon: Icons.timer_outlined,
+          title: timeAppConfig.displayName,
+          inline: true,
+          rows: [
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.first_page),
+                title: Text(context.l10n.startOfWeek),
+                subtitle: Text(
+                  weekStart == null
+                      ? context.l10n.likeYourRegionDay(DateFormat.EEEE().format(DateTime(2024, 1, localeWeekStart(context))))
+                      : DateFormat.EEEE().format(DateTime(2024, 1, weekStart)),
+                ),
+                onTap: () async {
+                  final picked = await _pickFrom(
+                    context,
+                    context.l10n.startOfWeek,
+                    const [0, DateTime.saturday, DateTime.sunday, DateTime.monday],
+                    (v) => v == 0 ? context.l10n.likeYourRegion : DateFormat.EEEE().format(DateTime(2024, 1, v)),
+                  );
+                  if (picked != null) {
+                    await ctrl.update((x) => x.copyWith(weekStart: picked == 0 ? null : picked));
+                  }
+                },
+              ),
             ),
-          ),
-        SwitchListTile(
-          secondary: const Icon(Icons.widgets_outlined),
-          title: Text(context.l10n.widgetDetails),
-          subtitle: Text(context.l10n.widgetDetailsBody),
-          value: s.widgetDetails,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(widgetDetails: v)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.snooze_outlined),
-          title: Text(context.l10n.remindLongTimer),
-          subtitle: Text(
-            s.nudgeAfterHours == null ? context.l10n.never : context.l10n.afterHours(s.nudgeAfterHours!),
-          ),
-          onTap: () async {
-            final picked = await _pickFrom(
-              context,
-              context.l10n.remindLongTimer,
-              const [0, 2, 4, 8, 12],
-              (h) => h == 0 ? context.l10n.never : context.l10n.afterHours(h),
-            );
-            if (picked != null) {
-              await ctrl.update((x) => x.copyWith(nudgeAfterHours: picked == 0 ? null : picked));
-            }
-          },
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.payments_outlined),
+                title: Text(context.l10n.currency),
+                subtitle: Text(context.l10n.currencySubtitle(s.currency)),
+                onTap: () async {
+                  final picked = await _pickCurrency(context, s.currency);
+                  if (picked != null) await ctrl.update((x) => x.copyWith(currency: picked));
+                },
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.pin_outlined),
+                title: Text(context.l10n.decimalHours),
+                subtitle: Text(context.l10n.decimalHoursBody),
+                value: s.decimalHours,
+                onChanged: (v) => ctrl.update((x) => x.copyWith(decimalHours: v)),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_outlined),
+                title: Text(context.l10n.runningNotification),
+                subtitle: Text(context.l10n.runningNotificationBody),
+                value: s.runningNotification,
+                onChanged: (v) async {
+                  if (v) await ref.read(timerNotifierProvider).requestPermission();
+                  await ctrl.update((x) => x.copyWith(runningNotification: v));
+                },
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.title),
+                title: Text(context.l10n.notificationDescription),
+                subtitle: Text(context.l10n.notificationDescriptionBody),
+                value: s.notificationText,
+                onChanged: s.runningNotification
+                    ? (v) => ctrl.update((x) => x.copyWith(notificationText: v))
+                    : null,
+              ),
+            ),
+            if (ref.read(placeTimerProvider).supported)
+              ZtSettingsRow.tile(
+                ListTile(
+                  leading: const Icon(Icons.place_outlined),
+                  title: Text(context.l10n.placeTimerTitle),
+                  subtitle: Text(context.l10n.placeTimerSettingsBody),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const PlaceRulesPage()),
+                  ),
+                ),
+              ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.widgets_outlined),
+                title: Text(context.l10n.widgetDetails),
+                subtitle: Text(context.l10n.widgetDetailsBody),
+                value: s.widgetDetails,
+                onChanged: (v) => ctrl.update((x) => x.copyWith(widgetDetails: v)),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.snooze_outlined),
+                title: Text(context.l10n.remindLongTimer),
+                subtitle: Text(
+                  s.nudgeAfterHours == null ? context.l10n.never : context.l10n.afterHours(s.nudgeAfterHours!),
+                ),
+                onTap: () async {
+                  final picked = await _pickFrom(
+                    context,
+                    context.l10n.remindLongTimer,
+                    const [0, 2, 4, 8, 12],
+                    (h) => h == 0 ? context.l10n.never : context.l10n.afterHours(h),
+                  );
+                  if (picked != null) {
+                    await ctrl.update((x) => x.copyWith(nudgeAfterHours: picked == 0 ? null : picked));
+                  }
+                },
+              ),
+            ),
+          ],
         ),
       ],
-      backupSection: <Widget>[
-        ListTile(
-          leading: const Icon(Icons.file_download_outlined),
-          title: Text(context.l10n.importTimesheet),
-          subtitle: Text(context.l10n.importTimesheetBody),
-          onTap: () => importTimesheetFile(context, ref),
+      // Import and export, in the Backup group as before.
+      backupRows: [
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.file_download_outlined),
+            title: Text(context.l10n.importTimesheet),
+            subtitle: Text(context.l10n.importTimesheetBody),
+            onTap: () => importTimesheetFile(context, ref),
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.file_upload_outlined),
-          title: Text(context.l10n.exportAllEntries),
-          subtitle: Text(context.l10n.exportAllEntriesBody),
-          onTap: () => _exportAll(context, ref),
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.file_upload_outlined),
+            title: Text(context.l10n.exportAllEntries),
+            subtitle: Text(context.l10n.exportAllEntriesBody),
+            onTap: () => _exportAll(context, ref),
+          ),
         ),
       ],
     );
