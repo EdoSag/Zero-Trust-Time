@@ -6,7 +6,8 @@
 # The steps live in Zero-Trust-Core (.github/workflows/android-apk.yml),
 # shared by every app; see its header for what each run does.
 #
-# Its own step: the Android unit tests (after-tests).
+# Its own step: the Android unit tests (after-apk, once the first build has
+# made Gradle's wrapper).
 #
 # One-time setup (Settings > Secrets and variables > Actions > New secret):
 #   ANDROID_KEYSTORE_BASE64   the release keystore, base64 encoded
@@ -41,7 +42,7 @@ jobs:
       app-slug: zero-trust-time
       app-title: Zero-Trust Time
       app-id: time
-      after-tests: |
+      after-apk: |
         cd android && ./gradlew :app:testDebugUnitTest
       publish: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     secrets:
