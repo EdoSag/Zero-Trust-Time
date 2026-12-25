@@ -3,8 +3,9 @@ package dev.sagron.zerotrusttime.links
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
+import bz.zerotrust.core.ZtIntents
+import bz.zerotrust.core.ZtSameSigner
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -14,27 +15,20 @@ import io.flutter.plugin.common.MethodChannel
  * to pick one, and a linked entry opens its item there.
  *
  * Only apps signed with this app's own key take part (all Zero-Trust apps
- * share it). Android names the asking app only when it waits for an
- * answer, so a request must come with startActivityForResult; anything
- * else is turned away before the app shows anything. The other app's id is
- * taken from its package, never from what it says about itself.
+ * share it): the core's one check, ZtSameSigner, plus Time's own rule that
+ * the other app's package starts with the suite's prefix. Android names the
+ * asking app only when it waits for an answer, so a request must come with
+ * startActivityForResult; anything else is turned away before the app shows
+ * anything. The other app's id is taken from its package, never from what
+ * it says about itself. The intent names are the core's list, ZtIntents.
  */
 class ZtLinks(private val activity: Activity) {
     companion object {
-        const val ACTION_TRACK = "bz.zerotrust.action.TRACK_TIME"
-        const val ACTION_PICK = "bz.zerotrust.action.PICK_TEXT"
-        const val ACTION_OPEN = "bz.zerotrust.action.OPEN_ITEM"
-        const val EXTRA_TEXT = "bz.zerotrust.extra.TEXT"
-        const val EXTRA_WANT_ITEM = "bz.zerotrust.extra.WANT_ITEM"
-        const val EXTRA_ITEM_ID = "bz.zerotrust.extra.ITEM_ID"
-        const val EXTRA_TITLE = "bz.zerotrust.extra.TITLE"
-        const val EXTRA_START = "bz.zerotrust.extra.START_MS"
-        const val EXTRA_END = "bz.zerotrust.extra.END_MS"
         const val REQUEST_PICK = 7311
         private const val CHANNEL = "dev.sagron.zerotrusttime/links"
         private const val SUITE_PREFIX = "dev.sagron.zerotrust"
 
-        fun isTrack(intent: Intent?): Boolean = intent?.action == ACTION_TRACK
+        fun isTrack(intent: Intent?): Boolean = intent?.action == ZtIntents.ACTION_TRACK_TIME
 
         /** A time in epoch milliseconds, sent as a Long (or as text). */
         @Suppress("DEPRECATION")
@@ -53,19 +47,15 @@ class ZtLinks(private val activity: Activity) {
     private var tracking = false
     private var pickResult: MethodChannel.Result? = null
 
-    private fun sameSigner(other: String?): Boolean {
-        if (other == null || !other.startsWith(SUITE_PREFIX) || other == activity.packageName) return false
-        return try {
-            activity.packageManager.checkSignatures(activity.packageName, other) == PackageManager.SIGNATURE_MATCH
-        } catch (e: Exception) {
-            false
-        }
-    }
+    /** Another suite app (not Time) signed with exactly Time's key. */
+    private fun sameSigner(other: String?): Boolean =
+        other != null && other.startsWith(SUITE_PREFIX) && ZtSameSigner.isSibling(activity, other)
 
     /** From onCreate: takes a track request, or turns a stranger away. */
     fun onCreate(intent: Intent?) {
         if (intent == null || !isTrack(intent)) return
-        val caller = activity.callingPackage
+        // Only here, in onCreate, does Android name the caller for sure.
+        val caller = ZtSameSigner.trustedCaller(activity)
         if (!sameSigner(caller)) {
             activity.setResult(Activity.RESULT_CANCELED)
             activity.finish()
@@ -74,10 +64,10 @@ class ZtLinks(private val activity: Activity) {
         val extras = intent.extras
         track = mapOf(
             "package" to caller,
-            "itemId" to extras?.getString(EXTRA_ITEM_ID),
-            "title" to (extras?.getString(EXTRA_TITLE) ?: extras?.getString(EXTRA_TEXT)),
-            "start" to millis(extras, EXTRA_START),
-            "end" to millis(extras, EXTRA_END),
+            "itemId" to extras?.getString(ZtIntents.EXTRA_ITEM_ID),
+            "title" to (extras?.getString(ZtIntents.EXTRA_TITLE) ?: extras?.getString(ZtIntents.EXTRA_TEXT)),
+            "start" to millis(extras, ZtIntents.EXTRA_START_MS),
+            "end" to millis(extras, ZtIntents.EXTRA_END_MS),
         )
         tracking = true
     }
@@ -123,7 +113,7 @@ class ZtLinks(private val activity: Activity) {
     /** The other app's pick screen, if it is installed and one of ours. */
     private fun pickIntent(pkg: String?): Intent? {
         if (!sameSigner(pkg)) return null
-        val intent = Intent(ACTION_PICK).setPackage(pkg).putExtra(EXTRA_WANT_ITEM, true)
+        val intent = Intent(ZtIntents.ACTION_PICK_TEXT).setPackage(pkg).putExtra(ZtIntents.EXTRA_WANT_ITEM, true)
         return if (intent.resolveActivity(activity.packageManager) != null) intent else null
     }
 
@@ -139,11 +129,11 @@ class ZtLinks(private val activity: Activity) {
         val extras = data.extras
         result.success(
             mapOf(
-                "text" to extras?.getString(EXTRA_TEXT),
-                "itemId" to extras?.getString(EXTRA_ITEM_ID),
-                "title" to extras?.getString(EXTRA_TITLE),
-                "start" to millis(extras, EXTRA_START),
-                "end" to millis(extras, EXTRA_END),
+                "text" to extras?.getString(ZtIntents.EXTRA_TEXT),
+                "itemId" to extras?.getString(ZtIntents.EXTRA_ITEM_ID),
+                "title" to extras?.getString(ZtIntents.EXTRA_TITLE),
+                "start" to millis(extras, ZtIntents.EXTRA_START_MS),
+                "end" to millis(extras, ZtIntents.EXTRA_END_MS),
             ),
         )
         return true
@@ -153,7 +143,7 @@ class ZtLinks(private val activity: Activity) {
     private fun open(pkg: String?, itemId: String?): Boolean {
         if (pkg == null || !sameSigner(pkg)) return false
         if (!itemId.isNullOrEmpty()) {
-            val item = Intent(ACTION_OPEN).setPackage(pkg).putExtra(EXTRA_ITEM_ID, itemId)
+            val item = Intent(ZtIntents.ACTION_OPEN_ITEM).setPackage(pkg).putExtra(ZtIntents.EXTRA_ITEM_ID, itemId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (item.resolveActivity(activity.packageManager) != null) {
                 try {

@@ -130,8 +130,20 @@ Future<void> openTeam(BuildContext context, Team team, {bool inviteNow = false})
 /// opens the invite.
 Future<void> createTeam(BuildContext context, WidgetRef ref) async {
   final l = context.l10n;
-  final name = await showDialog<String>(context: context, builder: (_) => const _TeamNameDialog());
-  if (name == null || name.trim().isEmpty || !context.mounted) return;
+  // The suite's name dialog: trimmed, and never empty (an empty name can't
+  // be sent), so null means cancelled.
+  final name = await ztAskName(
+    context,
+    title: l.teamCreate,
+    explain: l.teamCreateExplain,
+    label: l.teamName,
+    hint: l.teamNameHint,
+    action: l.teamCreateAction,
+    capitalization: TextCapitalization.words,
+    fieldKey: const Key('team-name'),
+    actionKey: const Key('team-name-create'),
+  );
+  if (name == null || !context.mounted) return;
   final myName = await ztAskSharingName(context, ref, title: l.teamYourName);
   if (myName == null || !context.mounted) return;
   final spaces = ref.read(ztSpacesProvider.notifier);
@@ -164,53 +176,3 @@ Future<void> createTeam(BuildContext context, WidgetRef ref) async {
 Future<void> joinTeam(BuildContext context, {String? link}) => Navigator.of(context).push(
   MaterialPageRoute<void>(builder: (_) => ZtJoinSpacePage(initialLink: link)),
 );
-
-class _TeamNameDialog extends StatefulWidget {
-  const _TeamNameDialog();
-
-  @override
-  State<_TeamNameDialog> createState() => _TeamNameDialogState();
-}
-
-class _TeamNameDialogState extends State<_TeamNameDialog> {
-  final _name = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _done() => Navigator.of(context).pop(_name.text.trim());
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    return AlertDialog(
-      title: Text(l.teamCreate),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.teamCreateExplain),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _name,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: l.teamName,
-              hintText: l.teamNameHint,
-              border: const OutlineInputBorder(),
-            ),
-            onSubmitted: (_) => _done(),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-        TextButton(onPressed: _done, child: Text(l.teamCreateAction)),
-      ],
-    );
-  }
-}
