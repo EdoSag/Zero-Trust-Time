@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zerotrust_time/data/time_store.dart';
 import 'package:zerotrust_time/model/project.dart';
@@ -7,6 +8,7 @@ import 'package:zerotrust_time/model/time_entry.dart';
 import 'package:zerotrust_time/team/team.dart';
 import 'package:zerotrust_time/ui/home_page.dart';
 import 'package:zerotrust_time/ui/reports_tab.dart';
+import 'package:zerotrust_time/ui/team_pages.dart';
 
 import 'app_test.dart' show app;
 
@@ -86,5 +88,33 @@ void main() {
     await tester.tap(find.text('Projects'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('New project'), findsNothing);
+  });
+
+  testWidgets('a new team is named in the suite name dialog: Time\'s words, '
+      'a blank name is refused, Cancel makes nothing', (tester) async {
+    await tester.pumpWidget(app(Scaffold(
+      body: Consumer(
+        builder: (context, ref, _) => TextButton(
+          onPressed: () => createTeam(context, ref),
+          child: const Text('make a team'),
+        ),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('make a team'));
+    await tester.pumpAndSettle();
+    expect(find.text('New team'), findsOneWidget);
+    expect(find.textContaining("Everyone you invite tracks time"), findsOneWidget);
+    expect(find.text('Team name'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('team-name')), '   ');
+    await tester.tap(find.byKey(const Key('team-name-create')));
+    await tester.pumpAndSettle();
+    expect(find.text('New team'), findsOneWidget, reason: 'a blank name is refused');
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('New team'), findsNothing);
+    expect(find.text('Your name in the team'), findsNothing);
   });
 }
